@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['Athena-Android-1.6-Projeto.zip', '.github/workflows/apk.yml']
+    paths: ['Athena-Android-1.6.1-Projeto.zip', '.github/workflows/apk.yml']
 permissions:
   contents: write
 concurrency:
@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Extrair projeto
-        run: unzip -o Athena-Android-1.6-Projeto.zip
+        run: unzip -o Athena-Android-1.6.1-Projeto.zip
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -49,14 +49,14 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Athena.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Athena-1.6-APK
+          name: Athena-1.6.1-APK
           path: dist/Athena.apk
       - name: Publicar atualização
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view android-7 >/dev/null 2>&1; then
+          if gh release view android-8 >/dev/null 2>&1; then
             echo 'Versão já publicada; incremente versionCode para uma nova atualização.'
             exit 0
           fi
-          gh release create android-7 dist/Athena.apk --title 'Athena 1.6' --notes 'Conheça Lumi: novo mascote vetorial, iluminação viva e animações suaves.' --latest --target "$GITHUB_SHA"
+          gh release create android-8 dist/Athena.apk --title 'Athena 1.6.1' --notes 'Lumi Alive: olhar interativo, reações, expressões e movimento emocional restaurados.' --latest --target "$GITHUB_SHA"
