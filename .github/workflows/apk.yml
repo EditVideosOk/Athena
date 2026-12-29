@@ -1,42 +1,62 @@
 name: Gerar APK da Athena
-
 on:
   workflow_dispatch:
   push:
     branches: [main]
-
+    paths: ['Athena-Android-1.5-Projeto.zip', '.github/workflows/apk.yml']
+permissions:
+  contents: write
+concurrency:
+  group: athena-release
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Extrair projeto
-        run: unzip -o Athena-Android-1.4-Projeto.zip
-
+        run: unzip -o Athena-Android-1.5-Projeto.zip
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Instalar SDK
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
-
       - name: Incorporar fontes
         run: python3 scripts/fonts.py
-
-      - name: Compilar APK
-        run: gradle --no-daemon :app:assembleRelease
-
+      - name: Assinar e compilar
+        env:
+          KEYSTORE_B64: ${{ secrets.ATHENA_KEYSTORE_BASE64 }}
+          ATHENA_STORE_PASSWORD: ${{ secrets.ATHENA_STORE_PASSWORD }}
+          ATHENA_KEY_ALIAS: ${{ secrets.ATHENA_KEY_ALIAS }}
+          ATHENA_KEY_PASSWORD: ${{ secrets.ATHENA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_B64:?}" "${ATHENA_STORE_PASSWORD:?}" "${ATHENA_KEY_ALIAS:?}" "${ATHENA_KEY_PASSWORD:?}"
+          export ATHENA_KEYSTORE="$RUNNER_TEMP/athena.p12"
+          trap 'rm -f "$ATHENA_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ATHENA_KEYSTORE"
+          chmod 600 "$ATHENA_KEYSTORE"
+          gradle --no-daemon :app:assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/Athena.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Athena.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Athena-1.4-APK
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
+          name: Athena-1.5-APK
+          path: dist/Athena.apk
+      - name: Publicar atualização
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view android-6 >/dev/null 2>&1; then
+            echo 'Versão já publicada; incremente versionCode para uma nova atualização.'
+            exit 0
+          fi
+          gh release create android-6 dist/Athena.apk --title 'Athena 1.5' --notes 'Assinatura permanente e central de atualizações.' --latest --target "$GITHUB_SHA"
