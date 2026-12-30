@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['Athena-Android-2.1.1-Projeto.zip', '.github/workflows/apk.yml']
+    paths: ['Athena-Android-2.1.2-Projeto.zip', '.github/workflows/apk.yml']
 permissions:
   contents: write
 concurrency:
@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Extrair projeto
-        run: unzip -o Athena-Android-2.1.1-Projeto.zip
+        run: unzip -o Athena-Android-2.1.2-Projeto.zip
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -49,14 +49,14 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Athena.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Athena-2.1.1-APK
+          name: Athena-2.1.2-APK
           path: dist/Athena.apk
       - name: Publicar atualização
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view android-14 >/dev/null 2>&1; then
+          if gh release view android-15 >/dev/null 2>&1; then
             echo 'Versão já publicada; incremente versionCode para uma nova atualização.'
             exit 0
           fi
-          gh release create android-14 dist/Athena.apk --title 'Athena 2.1.1' --notes 'Athena 2.1.1.' --latest --target "$GITHUB_SHA"
+          gh release create android-15 dist/Athena.apk --title 'Athena 2.1.2' --notes 'Athena 2.1.2.' --latest --target "$GITHUB_SHA"
