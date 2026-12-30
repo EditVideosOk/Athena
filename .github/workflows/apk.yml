@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['Athena-Android-2.1.2-Projeto.zip', '.github/workflows/apk.yml']
+    paths: ['Athena-Android-2.2-Projeto.zip', '.github/workflows/apk.yml']
 permissions:
   contents: write
 concurrency:
@@ -15,7 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Extrair projeto
-        run: unzip -o Athena-Android-2.1.2-Projeto.zip
+        run: unzip -o Athena-Android-2.2-Projeto.zip
+      - name: Configurar Firebase Android
+        env:
+          GOOGLE_JSON: ${{ secrets.ATHENA_GOOGLE_SERVICES_JSON }}
+        run: |
+          : "${GOOGLE_JSON:?Configure ATHENA_GOOGLE_SERVICES_JSON no GitHub}"
+          printf '%s' "$GOOGLE_JSON" > app/google-services.json
+          python3 -c 'import json; d=json.load(open("app/google-services.json")); assert any(x["client_info"]["android_client_info"]["package_name"]=="br.com.athena.leituras" for x in d["client"])'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -46,17 +53,36 @@ jobs:
           gradle --no-daemon :app:assembleRelease
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/Athena.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Athena.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/Athena.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions dist/Athena.apk > "$RUNNER_TEMP/perms"
+          if grep -q REQUEST_INSTALL_PACKAGES "$RUNNER_TEMP/perms"; then exit 1; fi
+      - name: Conferir assinatura com a versão distribuída
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/anterior"
+          gh release download --pattern Athena.apk --dir "$RUNNER_TEMP/anterior"
+          cert() {
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$1" | awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}'
+          }
+          previous=$(cert "$RUNNER_TEMP/anterior/Athena.apk")
+          current=$(cert dist/Athena.apk)
+          if [[ -z "$previous" || "$current" != "$previous" ]]; then
+            echo "A assinatura não corresponde ao APK anterior. Publicação interrompida."
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Athena-2.1.2-APK
+          name: Athena-2.2-APK
           path: dist/Athena.apk
       - name: Publicar atualização
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view android-15 >/dev/null 2>&1; then
+          if gh release view android-16 >/dev/null 2>&1; then
             echo 'Versão já publicada; incremente versionCode para uma nova atualização.'
             exit 0
           fi
-          gh release create android-15 dist/Athena.apk --title 'Athena 2.1.2' --notes 'Athena 2.1.2.' --latest --target "$GITHUB_SHA"
+          gh release create android-16 dist/Athena.apk --title 'Athena 2.2' --notes 'Athena 2.2.' --latest --target "$GITHUB_SHA"
+
