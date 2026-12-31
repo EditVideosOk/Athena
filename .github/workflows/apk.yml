@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['Athena-Android-2.2-Projeto.zip', '.github/workflows/apk.yml']
+    paths: ['Athena-Android-2.2.1-Projeto.zip', '.github/workflows/apk.yml']
 permissions:
   contents: write
 concurrency:
@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Extrair projeto
-        run: unzip -o Athena-Android-2.2-Projeto.zip
+        run: unzip -o Athena-Android-2.2.1-Projeto.zip
       - name: Configurar Firebase Android
         env:
           GOOGLE_JSON: ${{ secrets.ATHENA_GOOGLE_SERVICES_JSON }}
@@ -74,15 +74,16 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Athena-2.2-APK
+          name: Athena-2.2.1-APK
           path: dist/Athena.apk
       - name: Publicar atualização
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view android-16 >/dev/null 2>&1; then
+          if gh release view android-17 >/dev/null 2>&1; then
             echo 'Versão já publicada; incremente versionCode para uma nova atualização.'
             exit 0
           fi
-          gh release create android-16 dist/Athena.apk --title 'Athena 2.2' --notes 'Athena 2.2.' --latest --target "$GITHUB_SHA"
+          gh release create android-17 dist/Athena.apk --title 'Athena 2.2.1' --notes 'Envio estável na Ágora, identidade compartilhada e atalhos de teclado na Web.' --latest --target "$GITHUB_SHA"
+
 
